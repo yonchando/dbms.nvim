@@ -18,14 +18,28 @@ M.defaults = {
     dadbod = {
         enabled = true,
     },
-    -- https://github.com/kristijanhusak/vim-dadbod-ui
+    -- Database panel (:Dbms), built with https://github.com/MunifTanjim/nui.nvim
     ui = {
         enabled = true,
-        -- vim.g['db_ui_' .. key] = value for every key, e.g. winwidth -> g:db_ui_winwidth
-        config = {
-            use_nerd_fonts = 1,
-            win_position = 'left',
-            winwidth = 40,
+        position = 'right',
+        width = 40,
+        -- Saved sources: a JSON list of { name, url }.
+        sources_file = vim.fn.stdpath('data') .. '/dbms/sources.json',
+        -- Drivers offered by A; url is the prefix put in the url prompt.
+        drivers = {
+            { name = 'mysql', url = 'mysql://' },
+            { name = 'pgsql', url = 'postgresql://' },
+            { name = 'oracle', url = 'oracle://' },
+            { name = 'sqlite', url = 'sqlite:' },
+            { name = 'redis', url = 'redis://' },
+        },
+        -- <CR> on a table or view: SELECT * ... LIMIT query_limit
+        query_limit = 100,
+        console = {
+            -- Consoles are files: <dir>/<source>/<console>.sql
+            dir = vim.fn.stdpath('data') .. '/dbms/console',
+            -- Visual mode only: run the selected queries.
+            run = '<CR>',
         },
     },
     -- https://github.com/kristijanhusak/vim-dadbod-completion
@@ -35,9 +49,6 @@ M.defaults = {
         -- "auto" (blink.cmp, then nvim-cmp, then omnifunc) | "blink" | "cmp" | "omni"
         engine = 'auto',
     },
-    -- Optional dadbod-ui connections, written to vim.g.dbs.
-    -- e.g. { dev = 'postgres://localhost/dev' } or { { name = 'dev', url = '...' } }
-    dbs = nil,
 }
 
 M.options = vim.deepcopy(M.defaults)
@@ -45,7 +56,7 @@ M.options = vim.deepcopy(M.defaults)
 ---@param opts? DbmsConfig
 function M.setup(opts)
     M.options = vim.tbl_deep_extend('force', vim.deepcopy(M.defaults), opts or {})
-    -- dadbod-ui and dadbod-completion need vim-dadbod: without it, ignore both.
+    -- The panel and dadbod-completion need vim-dadbod: without it, ignore both.
     if not M.options.dadbod.enabled then
         M.options.ui.enabled = false
         M.options.completion.enabled = false

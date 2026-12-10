@@ -4,12 +4,14 @@ Database tooling for Neovim in one `setup()`:
 
 - [tree-sitter-dbml](https://github.com/yonchando/tree-sitter-dbml): `dbml` filetype,
   highlighting, indentation and folding for `*.dbml` files.
-- [vim-dadbod](https://github.com/tpope/vim-dadbod): run queries with `:DB`.
-- [vim-dadbod-ui](https://github.com/kristijanhusak/vim-dadbod-ui): `:DBUI` drawer.
+- **Database panel** (`:Dbms`): a right-side panel built with
+  [nui.nvim](https://github.com/MunifTanjim/nui.nvim) to save database sources, browse their
+  schemas, tables, columns, keys and indexes, and write queries in SQL consoles.
+- [vim-dadbod](https://github.com/tpope/vim-dadbod): runs the queries (`:DB`).
 - [vim-dadbod-completion](https://github.com/kristijanhusak/vim-dadbod-completion): table and
   column completion in SQL buffers (blink.cmp, nvim-cmp or omnifunc).
 
-With vim.pack, the dadbod plugins you enable are installed by `setup()`. With lazy.nvim you
+With vim.pack, the plugins you enable are installed by `setup()`. With lazy.nvim you
 install them yourself (see [lazy.nvim](#lazynvim)).
 
 ## Requirements
@@ -17,12 +19,13 @@ install them yourself (see [lazy.nvim](#lazynvim)).
 - Neovim 0.12+ (for `vim.pack`) with nvim-treesitter `main`
   (0.11 with nvim-treesitter `master` also works for the parser).
 - `tree-sitter` CLI 0.26.1+ and a C compiler to build the parser.
+- The client of each database you browse: `psql`, `mysql` or `sqlite3`.
 
 ## Install
 
 ### vim.pack
 
-The dadbod plugins you enable are installed automatically by `setup()`.
+vim-dadbod, nui.nvim and vim-dadbod-completion are installed automatically by `setup()`.
 
 ```lua
 vim.pack.add({
@@ -35,9 +38,8 @@ require('dbms').setup()
 
 ### lazy.nvim
 
-With lazy.nvim, dbms.nvim installs nothing: add the dadbod plugins you enable to
-`dependencies` yourself. `setup()` only configures them, and warns about any enabled plugin
-that is missing.
+With lazy.nvim, dbms.nvim installs nothing: add the plugins you enable to `dependencies`
+yourself. `setup()` only configures them, and warns about any enabled plugin that is missing.
 
 ```lua
 {
@@ -45,7 +47,7 @@ that is missing.
     dependencies = {
         'nvim-treesitter/nvim-treesitter',
         'tpope/vim-dadbod',
-        'kristijanhusak/vim-dadbod-ui',
+        'MunifTanjim/nui.nvim',
         'kristijanhusak/vim-dadbod-completion',
     },
     opts = {}, -- calls require('dbms').setup(opts)
@@ -54,6 +56,62 @@ that is missing.
 
 The parser is installed on the first `setup()`; reinstall with `:DbmsInstallParser`
 or `:TSInstall dbml`.
+
+## Database panel
+
+`:Dbms` toggles the panel. Line 1 shows `Help <?>`, and your sources start on line 3:
+
+```
+ Database               Help <?>
+
+▾ app  postgresql
+  ▾ public
+    ▾ Tables (2)
+      ▾ users
+        ▸ Columns (4)
+        ▸ Keys (1)
+        ▸ Indexes (2)
+      ▸ orders
+    ▸ Views (1)
+    ▸ Sequences (1)
+▸ shop  mysql
+```
+
+| Driver | Tree |
+| --- | --- |
+| pgsql | source → schemas → Tables / Views / Sequences → table → Columns / Keys / Indexes |
+| mysql | source → Tables / Views → table → Columns / Keys / Indexes |
+| sqlite | source → Tables / Views → table → Columns / Keys / Indexes |
+| oracle, redis | can be added, and their consoles work; browsing is not supported yet |
+
+A source browses the database named in its url (`postgresql://user@host/app`,
+`mysql://user@host/shop`, `sqlite:/path/to/app.db`). Type the user name and password as they
+are: special characters such as `@ : / # ? %` are percent-encoded when the source is saved
+(`user:p@ss@localhost` becomes `user:p%40ss@localhost`).
+
+| Key | Action |
+| --- | --- |
+| `<Tab>` | Expand / collapse |
+| `<CR>` | On a table or view: open `SELECT * … LIMIT 100` and run it; elsewhere: expand / collapse |
+| `o` | Open the source's most recent console |
+| `n` | New console for the source (asks for a name) |
+| `A` | Add a source: pick a driver, then enter the url (prefilled with `mysql://`, `postgresql://`, …) and a name |
+| `r` | Rename the source |
+| `d` | Delete the source (asks; also offers to delete its consoles) |
+| `R` | Refresh the node under the cursor |
+| `?` | Show the keymaps |
+| `q` | Close the panel |
+
+### Consoles
+
+Consoles are SQL files stored per source in `ui.console.dir/<source>/<name>.sql`, so they
+survive restarts. `o` opens the console you opened most recently (or creates `console.sql`),
+and `n` creates a new named one. A console is bound to its source (`b:db`), so
+dadbod-completion works in it.
+
+To run queries, select them in visual mode and press `<CR>` (`ui.console.run`). This runs
+the selection with `:DB`, so one or several statements can be run at once. Normal-mode `<CR>`
+is left alone.
 
 ## Configuration
 
@@ -72,13 +130,24 @@ require('dbms').setup({
     },
     -- ui and completion need dadbod: with dadbod.enabled = false both are ignored.
     dadbod = { enabled = true },
+    -- Database panel (:Dbms)
     ui = {
         enabled = true,
-        -- vim.g['db_ui_' .. key] = value for every key, e.g. winwidth -> g:db_ui_winwidth
-        config = {
-            use_nerd_fonts = 1,
-            win_position = 'left',
-            winwidth = 40,
+        position = 'right',
+        width = 40,
+        sources_file = vim.fn.stdpath('data') .. '/dbms/sources.json',
+        -- drivers offered by A; url is the prefix put in the url prompt
+        drivers = {
+            { name = 'mysql', url = 'mysql://' },
+            { name = 'pgsql', url = 'postgresql://' },
+            { name = 'oracle', url = 'oracle://' },
+            { name = 'sqlite', url = 'sqlite:' },
+            { name = 'redis', url = 'redis://' },
+        },
+        query_limit = 100, -- <CR> on a table or view
+        console = {
+            dir = vim.fn.stdpath('data') .. '/dbms/console', -- <dir>/<source>/<console>.sql
+            run = '<CR>', -- visual mode only: run the selected queries
         },
     },
     completion = {
@@ -86,20 +155,19 @@ require('dbms').setup({
         filetypes = { 'sql', 'mysql', 'plsql' },
         engine = 'auto', -- 'auto' | 'blink' | 'cmp' | 'omni'
     },
-    dbs = nil, -- written to vim.g.dbs, e.g. { dev = 'postgres://localhost/dev' }
 })
 ```
 
-`ui` and `completion` need `dadbod`: with `dadbod.enabled = false` both are ignored.
+A `drivers` or `filetypes` list you pass replaces the default list instead of being merged
+into it.
 
 ## Commands
 
-| Command              | Description                                   |
-| -------------------- | --------------------------------------------- |
-| `:DbmsInstallParser` | Install the tree-sitter-dbml parser           |
-| `:checkhealth dbms`  | Check the parser, build tools and dadbod setup |
-
-dadbod's own commands (`:DB`, `:DBUI`, `:DBUIToggle`, ...) are available after `setup()`.
+| Command | Description |
+| --- | --- |
+| `:Dbms` | Toggle the database panel |
+| `:DbmsInstallParser` | Install the tree-sitter-dbml parser |
+| `:checkhealth dbms` | Check the parser, dependencies and database clients |
 
 ## Tests
 

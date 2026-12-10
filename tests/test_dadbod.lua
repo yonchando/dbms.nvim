@@ -7,18 +7,14 @@ local function stub(specs, opts)
     added = { specs = specs, opts = opts }
 end
 
-c.setup({
-    ui = { config = { use_nerd_fonts = 0, save_location = '/tmp/x' } },
-    completion = { engine = 'omni' },
-    dbs = { dev = 'sqlite:/tmp/dev.db' },
-})
+c.setup({ completion = { engine = 'omni' } })
 d.setup(stub)
-T('all three specs added', added and #added.specs == 3)
+T(
+    'dadbod + nui + completion added',
+    added and #added.specs == 3 and table.concat(added.specs, ' '):find('nui.nvim', 1, true) ~= nil
+)
+T('no dadbod-ui spec', added and not table.concat(added.specs, ' '):find('vim-dadbod-ui', 1, true))
 T('vim.pack confirm=false', added and added.opts.confirm == false)
-T('db_ui_use_nerd_fonts set', vim.g.db_ui_use_nerd_fonts == 0)
-T('db_ui_save_location set', vim.g.db_ui_save_location == '/tmp/x')
-T('db_ui_winwidth default', vim.g.db_ui_winwidth == 40)
-T('vim.g.dbs set', vim.g.dbs and vim.g.dbs.dev == 'sqlite:/tmp/dev.db')
 
 vim.cmd('enew | setfiletype sql')
 T('omnifunc set for sql', vim.bo.omnifunc == 'vim_dadbod_completion#omni')
@@ -54,7 +50,6 @@ T(
     'lazy: warning lists missing repos',
     notes[1]
         and notes[1].msg:find("'tpope/vim-dadbod'", 1, true)
-        and notes[1].msg:find("'kristijanhusak/vim-dadbod-ui'", 1, true)
         and notes[1].msg:find("'kristijanhusak/vim-dadbod-completion'", 1, true)
 )
 

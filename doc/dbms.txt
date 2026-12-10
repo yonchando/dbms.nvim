@@ -1,12 +1,14 @@
-*dbms.txt*  tree-sitter-dbml and vim-dadbod in one setup()
+*dbms.txt*  tree-sitter-dbml, a database panel and vim-dadbod in one setup()
 
 ==============================================================================
 CONTENTS                                                       *dbms-contents*
 
   1. Introduction ............................ |dbms-introduction|
   2. Setup ................................... |dbms-setup|
-  3. Configuration ........................... |dbms-config|
-  4. Commands ................................ |dbms-commands|
+  3. Database panel .......................... |dbms-panel|
+  4. Consoles ................................ |dbms-console|
+  5. Configuration ........................... |dbms-config|
+  6. Commands ................................ |dbms-commands|
 
 ==============================================================================
 1. INTRODUCTION                                            *dbms-introduction*
@@ -15,39 +17,83 @@ dbms.nvim provides:
 
 - the `dbml` filetype for `*.dbml` files, with highlighting, indentation and
   folding from https://github.com/yonchando/tree-sitter-dbml
-- https://github.com/tpope/vim-dadbod
-- https://github.com/kristijanhusak/vim-dadbod-ui
+- a database panel (|:Dbms|) built with https://github.com/MunifTanjim/nui.nvim
+- https://github.com/tpope/vim-dadbod to run queries
 - https://github.com/kristijanhusak/vim-dadbod-completion
 
-With vim.pack, the dadbod plugins that are enabled are installed with
+With vim.pack, the plugins that are enabled are installed with
 |vim.pack.add()| when |dbms.setup()| runs.
 
                                                                   *dbms-lazy*
-With lazy.nvim, dbms.nvim installs nothing. Add the dadbod plugins you enable
-to `dependencies`; |dbms.setup()| only configures them and warns about any
+With lazy.nvim, dbms.nvim installs nothing. Add the plugins you enable to
+`dependencies`; |dbms.setup()| only configures them and warns about any
 enabled plugin that is missing: >lua
     {
         'yonchando/dbms.nvim',
         dependencies = {
             'nvim-treesitter/nvim-treesitter',
             'tpope/vim-dadbod',
-            'kristijanhusak/vim-dadbod-ui',
+            'MunifTanjim/nui.nvim',
             'kristijanhusak/vim-dadbod-completion',
         },
         opts = {},
     }
 <
-
 ==============================================================================
 2. SETUP                                                          *dbms-setup*
 
                                                                 *dbms.setup()*
 require('dbms').setup({opts})
     Merge {opts} into the defaults (|dbms-config|), install and attach the
-    dbml parser, then install and configure the enabled dadbod plugins.
+    dbml parser, then install and configure the enabled plugins.
 
 ==============================================================================
-3. CONFIGURATION                                                 *dbms-config*
+3. DATABASE PANEL                                                 *dbms-panel*
+
+|:Dbms| toggles a panel on the right. Line 1 shows the title and `Help <?>`,
+line 2 is blank, and the saved sources start on line 3. A source browses the
+database named in its url.
+
+  pgsql   source > schemas > Tables / Views / Sequences
+          > table > Columns / Keys / Indexes
+  mysql   source > Tables / Views > table > Columns / Keys / Indexes
+  sqlite  source > Tables / Views > table > Columns / Keys / Indexes
+  oracle, redis   can be added and have consoles; browsing is not
+                  supported yet
+
+Browsing runs the database's own client (`psql`, `mysql`, `sqlite3`).
+Loaded data and expanded nodes are kept when the panel is closed.
+
+                                                            *dbms-panel-keys*
+  <Tab>     Expand / collapse
+  <CR>      On a table or view: open `SELECT * ... LIMIT n` and run it;
+            elsewhere: expand / collapse
+  o         Open the source's most recent console
+  n         New console for the source (asks for a name)
+  A         Add a source: pick a driver, then enter the url (prefilled with
+            the driver's prefix, e.g. `postgresql://`) and a name. Special
+            characters in the user name and password (`@ : / # ? %`) are
+            percent-encoded when the source is saved.
+  r         Rename the source
+  d         Delete the source (asks; also offers to delete its consoles)
+  R         Refresh the node under the cursor
+  ?         Show the keymaps
+  q         Close the panel
+
+==============================================================================
+4. CONSOLES                                                     *dbms-console*
+
+Consoles are SQL files: `ui.console.dir/<source>/<name>.sql`. `o` opens the
+console of the source that was opened most recently (or creates
+`console.sql`), `n` creates a new named one. A console is bound to its source
+(`b:db`), so dadbod-completion works in it.
+
+To run queries, select them in visual mode and press `<CR>`
+(`ui.console.run`): the selection runs with `:DB`, so one or several
+statements run at once. There is no normal-mode run.
+
+==============================================================================
+5. CONFIGURATION                                                 *dbms-config*
 
 Defaults: >lua
     {
@@ -63,15 +109,27 @@ Defaults: >lua
         dadbod = { enabled = true },
         ui = {
             enabled = true,
-            -- vim.g['db_ui_' .. key] = value
-            config = { use_nerd_fonts = 1, win_position = 'left', winwidth = 40 },
+            position = 'right',
+            width = 40,
+            sources_file = vim.fn.stdpath('data') .. '/dbms/sources.json',
+            drivers = {
+                { name = 'mysql', url = 'mysql://' },
+                { name = 'pgsql', url = 'postgresql://' },
+                { name = 'oracle', url = 'oracle://' },
+                { name = 'sqlite', url = 'sqlite:' },
+                { name = 'redis', url = 'redis://' },
+            },
+            query_limit = 100,
+            console = {
+                dir = vim.fn.stdpath('data') .. '/dbms/console',
+                run = '<CR>',
+            },
         },
         completion = {
             enabled = true,
             filetypes = { 'sql', 'mysql', 'plsql' },
             engine = 'auto',
         },
-        dbs = nil,
     }
 <
                                                         *dbms-config-treesitter*
@@ -81,27 +139,33 @@ treesitter.indent         Use nvim-treesitter's 'indentexpr'.
 treesitter.fold           Use 'foldmethod' expr with |vim.treesitter.foldexpr()|.
 
                                                             *dbms-config-ui*
-ui.config                 Each key is written to `vim.g['db_ui_' .. key]`,
-                          e.g. `save_location` sets `g:db_ui_save_location`.
-                          See |db-ui| for the options.
+ui.position, ui.width     Side and width of the panel.
+ui.sources_file           JSON file with the saved sources.
+ui.drivers                List of `{ name, url }` offered by `A`; `url` is the
+                          prefix put in the url prompt. A list you pass
+                          replaces the default one.
+ui.query_limit            LIMIT used by `<CR>` on a table or view.
+ui.console.dir            Folder of the console files.
+ui.console.run            Visual-mode key that runs the selected queries.
 
                                                     *dbms-config-completion*
 completion.filetypes      Filetypes that get dadbod completion.
 completion.engine         "auto" picks blink.cmp, then nvim-cmp, then
                           'omnifunc'. Or force "blink", "cmp" or "omni".
 
-                                                           *dbms-config-dbs*
-dbs                       Written to `g:dbs` (dadbod-ui connections).
-
 `ui` and `completion` need `dadbod`: with `dadbod.enabled = false` both are
 ignored.
 
 ==============================================================================
-4. COMMANDS                                                    *dbms-commands*
+6. COMMANDS                                                    *dbms-commands*
+
+                                                                       *:Dbms*
+:Dbms                     Toggle the database panel.
 
                                                           *:DbmsInstallParser*
 :DbmsInstallParser        Install the tree-sitter-dbml parser.
 
-:checkhealth dbms         Check Neovim, the parser, build tools and dadbod.
+:checkhealth dbms         Check Neovim, the parser, dependencies and the
+                          database clients.
 
  vim:tw=78:ts=8:ft=help:norl:

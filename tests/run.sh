@@ -4,12 +4,33 @@
 #   tests/run.sh            run all tests
 #   tests/run.sh config     run only tests/test_config.lua
 #
+# nui.nvim is found via $NUI, or the usual lazy.nvim / vim.pack locations.
 # Each test prints PASS/FAIL lines and ends with "ALL PASS" or "N FAILED".
 
 set -u
 cd "$(dirname "$0")/.."
 
-ORDER=(config dadbod treesitter)
+find_nui() {
+    if [ -n "${NUI:-}" ] && [ -d "$NUI/lua/nui" ]; then
+        echo "$NUI"
+        return
+    fi
+    local data="${XDG_DATA_HOME:-$HOME/.local/share}/nvim"
+    for dir in "$data/lazy/nui.nvim" "$data"/site/pack/*/opt/nui.nvim "$data"/site/pack/*/start/nui.nvim; do
+        if [ -d "$dir/lua/nui" ]; then
+            echo "$dir"
+            return
+        fi
+    done
+}
+
+NUI_DIR="$(find_nui)"
+if [ -z "$NUI_DIR" ]; then
+    echo "nui.nvim not found; set NUI=/path/to/nui.nvim" >&2
+    exit 2
+fi
+
+ORDER=(config dadbod treesitter url sources drivers tree panel console)
 if [ $# -gt 0 ]; then
     ORDER=("$@")
 fi
@@ -22,7 +43,7 @@ for name in "${ORDER[@]}"; do
         failed=1
         continue
     fi
-    out="$(nvim --headless -u NONE -i NONE --cmd 'set rtp+=.' --cmd 'runtime plugin/dbms.lua' \
+    out="$(nvim --headless -u NONE -i NONE --cmd "set rtp+=.,$NUI_DIR" --cmd 'source plugin/dbms.lua' \
         -c "luafile $file" -c 'qa!' 2>&1 | sed 's/PASS /\nPASS /g;s/FAIL /\nFAIL /g')"
     pass=$(grep -c '^PASS' <<<"$out")
     fail=$(grep -c '^FAIL' <<<"$out")

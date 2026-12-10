@@ -4,7 +4,7 @@ local M = {}
 
 M.urls = {
     dadbod = 'https://github.com/tpope/vim-dadbod',
-    ui = 'https://github.com/kristijanhusak/vim-dadbod-ui',
+    ui = 'https://github.com/MunifTanjim/nui.nvim',
     completion = 'https://github.com/kristijanhusak/vim-dadbod-completion',
 }
 
@@ -18,18 +18,6 @@ function M.specs()
         end
     end
     return specs
-end
-
-local function set_globals()
-    local o = config.options
-    if o.ui.enabled then
-        for key, value in pairs(o.ui.config or {}) do
-            vim.g['db_ui_' .. key] = value
-        end
-    end
-    if o.dbs ~= nil then
-        vim.g.dbs = o.dbs
-    end
 end
 
 ---@return "blink"|"cmp"|"omni"
@@ -104,7 +92,7 @@ end
 -- A file each plugin puts on 'runtimepath', used to tell whether it is installed.
 M.runtime_files = {
     dadbod = 'plugin/dadbod.vim',
-    ui = 'plugin/db_ui.vim',
+    ui = 'lua/nui/tree/init.lua',
     completion = 'plugin/vim_dadbod_completion.vim',
 }
 
@@ -115,7 +103,7 @@ function M.is_lazy()
 end
 
 --- Enabled parts whose plugin is not on 'runtimepath'.
----@return string[] parts, e.g. { 'ui', 'completion' }
+---@return string[] parts, e.g. { 'completion' }
 function M.missing()
     local missing = {}
     for _, part in ipairs({ 'dadbod', 'ui', 'completion' }) do
@@ -144,7 +132,7 @@ local function warn_missing_lazy()
         return "'" .. M.repo(part) .. "'"
     end, missing)
     vim.notify(
-        'dbms.nvim: lazy.nvim detected, so dadbod plugins are not installed automatically.\n'
+        'dbms.nvim: lazy.nvim detected, so dependencies are not installed automatically.\n'
             .. 'Missing: '
             .. table.concat(repos, ', ')
             .. '\nAdd them to the dependencies of dbms.nvim in your lazy spec.',
@@ -154,25 +142,24 @@ end
 
 ---@param add? fun(specs: string[], opts: table) override vim.pack.add (tests)
 function M.setup(add)
-    set_globals()
     local specs = M.specs()
     if #specs == 0 then
         return
     end
     if not add and M.is_lazy() then
         warn_missing_lazy()
-        if config.options.completion.enabled then
-            setup_completion()
-        end
-        return
-    end
-    add = add or (vim.pack and vim.pack.add)
-    if add then
-        add(specs, { confirm = false })
     else
-        for _, url in ipairs(specs) do
-            pcall(vim.cmd.packadd, url:match('[^/]+$'))
+        add = add or (vim.pack and vim.pack.add)
+        if add then
+            add(specs, { confirm = false })
+        else
+            for _, url in ipairs(specs) do
+                pcall(vim.cmd.packadd, url:match('[^/]+$'))
+            end
         end
+    end
+    if config.options.ui.enabled then
+        require('dbms.console').setup()
     end
     if config.options.completion.enabled then
         setup_completion()

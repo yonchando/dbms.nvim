@@ -40,7 +40,7 @@ function M.check()
     end
     local checks = {
         { 'dadbod', 'vim-dadbod', vim.fn.exists(':DB') == 2 },
-        { 'ui', 'vim-dadbod-ui', vim.fn.exists(':DBUI') == 2 },
+        { 'ui', 'nui.nvim', (pcall(require, 'nui.tree')) },
         {
             'completion',
             'vim-dadbod-completion',
@@ -65,6 +65,15 @@ function M.check()
     end
     if o.completion.enabled then
         h.info('completion engine: ' .. dadbod.engine())
+    end
+
+    h.start('database clients (for browsing in :Dbms)')
+    for _, exe in ipairs({ 'psql', 'mysql', 'sqlite3' }) do
+        if vim.fn.executable(exe) == 1 then
+            h.ok(exe .. ' found')
+        else
+            h.info(exe .. ' not found')
+        end
     end
 end
 
