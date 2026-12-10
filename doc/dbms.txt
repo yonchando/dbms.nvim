@@ -51,9 +51,10 @@ require('dbms').setup({opts})
 3. DATABASE PANEL                                                 *dbms-panel*
 
 |:Dbms| toggles a panel on the right. Line 1 shows the title and `Help <?>`,
-line 2 is blank, and the saved sources start on line 3. A source browses the
-database named in its url.
+line 2 is blank, and line 3 is the `Database` node holding the saved sources
+(expanded by default). A source browses the database named in its url.
 
+  Database > ...
   pgsql   source > schemas > Tables / Views / Sequences
           > table > Columns / Keys / Indexes
   mysql   source > Tables / Views > table > Columns / Keys / Indexes
@@ -123,6 +124,7 @@ Defaults: >lua
             console = {
                 dir = vim.fn.stdpath('data') .. '/dbms/console',
                 run = '<CR>',
+                result = 'bottom',
             },
         },
         completion = {
@@ -147,6 +149,11 @@ ui.drivers                List of `{ name, url }` offered by `A`; `url` is the
 ui.query_limit            LIMIT used by `<CR>` on a table or view.
 ui.console.dir            Folder of the console files.
 ui.console.run            Visual-mode key that runs the selected queries.
+ui.console.result         Where the result opens, never over the query:
+                          "bottom" (default) full-width split at the bottom,
+                          "top" full-width split at the top, "right" / "left"
+                          split beside the query, "tab" a new tab per run.
+                          Later runs reuse the open result window.
 
                                                     *dbms-config-completion*
 completion.filetypes      Filetypes that get dadbod completion.

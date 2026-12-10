@@ -59,22 +59,24 @@ or `:TSInstall dbml`.
 
 ## Database panel
 
-`:Dbms` toggles the panel. Line 1 shows `Help <?>`, and your sources start on line 3:
+`:Dbms` toggles the panel. Line 1 shows `Help <?>`. Line 3 is the `Database` node, which
+holds your sources (expanded by default):
 
 ```
  Database               Help <?>
 
-▾ app  postgresql
-  ▾ public
-    ▾ Tables (2)
-      ▾ users
-        ▸ Columns (4)
-        ▸ Keys (1)
-        ▸ Indexes (2)
-      ▸ orders
-    ▸ Views (1)
-    ▸ Sequences (1)
-▸ shop  mysql
+▾ Database
+  ▾ app  postgresql
+    ▾ public
+      ▾ Tables (2)
+        ▾ users
+          ▸ Columns (4)
+          ▸ Keys (1)
+          ▸ Indexes (2)
+        ▸ orders
+      ▸ Views (1)
+      ▸ Sequences (1)
+  ▸ shop  mysql
 ```
 
 | Driver | Tree |
@@ -113,6 +115,18 @@ To run queries, select them in visual mode and press `<CR>` (`ui.console.run`). 
 the selection with `:DB`, so one or several statements can be run at once. Normal-mode `<CR>`
 is left alone.
 
+Results open where `ui.console.result` says, never over the query:
+
+| `result` | Result window |
+| --- | --- |
+| `'bottom'` (default) | full-width split at the bottom |
+| `'top'` | full-width split at the top |
+| `'right'` | split to the right of the query |
+| `'left'` | split to the left of the query |
+| `'tab'` | a new tab for every run |
+
+Later runs reuse the open result window (bottom/top height: `'previewheight'`).
+
 ## Configuration
 
 Defaults:
@@ -148,6 +162,8 @@ require('dbms').setup({
         console = {
             dir = vim.fn.stdpath('data') .. '/dbms/console', -- <dir>/<source>/<console>.sql
             run = '<CR>', -- visual mode only: run the selected queries
+            -- where the result opens: 'bottom' | 'top' | 'right' | 'left' | 'tab'
+            result = 'bottom',
         },
     },
     completion = {

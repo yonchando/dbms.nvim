@@ -5,6 +5,9 @@
 
 local M = {}
 
+---Per-source file naming the most recently opened console.
+local RECENT_FILE = '.recent'
+
 local function opts()
     return require('dbms.config').options.ui
 end
@@ -50,12 +53,79 @@ function M.list(source)
     end, items)
 end
 
+---ui.console.result → command modifier put before :DB (dadbod opens results with pedit).
+M.RESULT_MODS = {
+    bottom = 'botright',
+    top = 'topleft',
+    right = 'vertical rightbelow',
+    left = 'vertical leftabove',
+    tab = 'tab',
+}
+
+local warned_result = false
+
+---@return string modifier, e.g. 'botright'
+function M.result_mods()
+    local value = opts().console.result
+    local mods = M.RESULT_MODS[value]
+    if not mods then
+        if not warned_result then
+            warned_result = true
+            vim.notify(
+                ('dbms.nvim: ui.console.result = %s is not one of bottom, top, right, left, tab; using bottom'):format(
+                    vim.inspect(value)
+                ),
+                vim.log.levels.WARN
+            )
+        end
+        mods = M.RESULT_MODS.bottom
+    end
+    return mods
+end
+
+---Run `range` (e.g. "'<,'>" or "%") of the current buffer with :DB, results placed by
+---ui.console.result. A query window must never be dadbod's preview window, or pedit would
+---put the result over the query.
+---@param range string
+function M.run(range)
+    if vim.fn.exists(':DB') ~= 2 then
+        vim.notify('dbms.nvim: vim-dadbod is not loaded (:DB)', vim.log.levels.WARN)
+        return
+    end
+    if vim.wo.previewwindow then
+        vim.wo.previewwindow = false
+    end
+    local query_win = vim.api.nvim_get_current_win()
+    local before = {}
+    for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+        before[win] = true
+    end
+    local mods = M.result_mods()
+    vim.cmd(mods .. ' ' .. range .. 'DB')
+    -- A new side-by-side result window opens narrow: share the width with the query.
+    if mods:find('vertical', 1, true) and vim.api.nvim_win_is_valid(query_win) then
+        for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+            if not before[win] and vim.wo[win].previewwindow then
+                local total = vim.api.nvim_win_get_width(query_win)
+                    + vim.api.nvim_win_get_width(win)
+                vim.api.nvim_win_set_width(win, math.floor(total / 2))
+            end
+        end
+    end
+end
+
+---Run the last visual selection.
+function M.run_selection()
+    M.run("'<,'>")
+end
+
 ---Buffer-local run keymap: visual mode only, runs the selected lines with :DB.
 ---@param buf integer
 function M.set_keymaps(buf)
     local key = opts().console.run
     if key then
-        vim.keymap.set('x', key, ':DB<CR>', {
+        -- ':<C-u>' leaves visual mode first, so the '< '> marks are set.
+        vim.keymap.set('x', key, ":<C-u>lua require('dbms.console').run_selection()<CR>", {
             buffer = buf,
             silent = true,
             desc = 'dbms: run selected queries',
@@ -85,6 +155,9 @@ function M.target_window(exclude)
             and vim.api.nvim_win_is_valid(win)
             and win ~= panel_win
             and vim.api.nvim_win_get_config(win).relative == ''
+            -- never dadbod's result (preview) window: pedit would overwrite the query there
+            and not vim.wo[win].previewwindow
+            and vim.bo[vim.api.nvim_win_get_buf(win)].filetype ~= 'dbout'
     end
     local prev = vim.fn.win_getid(vim.fn.winnr('#'))
     if usable(prev) then
@@ -110,18 +183,48 @@ function M.open_file(source, path)
     if vim.fn.filereadable(path) == 0 then
         vim.fn.writefile({}, path)
     end
-    -- Opening counts as "recent".
-    local now = os.time()
-    pcall(vim.uv.fs_utime, path, now, now)
-    vim.api.nvim_set_current_win(M.target_window())
-    vim.cmd.edit(vim.fn.fnameescape(path))
-    bind(vim.api.nvim_get_current_buf(), source.url)
+    -- Remember it as the source's most recent console (not via mtime: touching the file
+    -- of an open buffer makes Neovim warn that it changed on disk).
+    vim.fn.writefile({ vim.fs.basename(path) }, vim.fs.dirname(path) .. '/' .. RECENT_FILE)
+
+    local buf = vim.fn.bufadd(path)
+    -- Already visible in this tab: just go there (keeps unsaved changes, no :edit).
+    local _, panel_win = require('dbms.ui.panel').handles()
+    for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+        if win ~= panel_win and vim.api.nvim_win_get_buf(win) == buf then
+            vim.api.nvim_set_current_win(win)
+            bind(buf, source.url)
+            return
+        end
+    end
+    vim.fn.bufload(buf)
+    vim.bo[buf].buflisted = true
+    local win = M.target_window()
+    vim.api.nvim_win_set_buf(win, buf)
+    vim.api.nvim_set_current_win(win)
+    bind(buf, source.url)
+end
+
+---Path of the source's most recent console: the one recorded in .recent if it still
+---exists, else the newest file.
+---@param source string
+---@return string|nil
+function M.recent(source)
+    local marker = M.dir(source) .. '/' .. RECENT_FILE
+    if vim.fn.filereadable(marker) == 1 then
+        local name = vim.fn.readfile(marker)[1]
+        local path = name and (M.dir(source) .. '/' .. name)
+        if path and vim.fn.filereadable(path) == 1 then
+            return path
+        end
+    end
+    return M.list(source)[1]
 end
 
 ---Open the source's most recent console (creates console.sql when there is none).
 ---@param source dbms.Source
 function M.open_recent(source)
-    local recent = M.list(source.name)[1]
+    local recent = M.recent(source.name)
     M.open_file(source, recent or (M.dir(source.name) .. '/console.sql'))
 end
 
@@ -177,7 +280,7 @@ function M.query(source, schema, object)
     vim.api.nvim_set_current_win(M.target_window())
     vim.api.nvim_win_set_buf(0, buf)
     bind(buf, source.url)
-    vim.cmd('%DB')
+    M.run('%')
 end
 
 ---Rename a source's console folder (if it has one and the new name is free).

@@ -40,6 +40,8 @@ M.defaults = {
             dir = vim.fn.stdpath('data') .. '/dbms/console',
             -- Visual mode only: run the selected queries.
             run = '<CR>',
+            -- Where dadbod's result opens: 'bottom' | 'top' | 'right' | 'left' | 'tab'
+            result = 'bottom',
         },
     },
     -- https://github.com/kristijanhusak/vim-dadbod-completion

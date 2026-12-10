@@ -118,7 +118,7 @@ T('new source rendered', table.concat(lines, '\n'):find('shop', 1, true) ~= nil)
 
 -- r: rename source under cursor
 local _, pwin = panel.handles()
-vim.api.nvim_win_set_cursor(pwin, { 4, 0 }) -- dev is line 3, shop line 4
+vim.api.nvim_win_set_cursor(pwin, { LINE_OF('shop'), 0 })
 vim.ui.input = function(_, cb)
     cb('store')
 end
@@ -130,7 +130,7 @@ local real_confirm = vim.fn.confirm
 vim.fn.confirm = function()
     return 1
 end
-vim.api.nvim_win_set_cursor(pwin, { 4, 0 })
+vim.api.nvim_win_set_cursor(pwin, { LINE_OF('store'), 0 })
 require('dbms.ui.actions').delete_source()
 T('deleted', sources.get('store') == nil and #sources.list() == 1)
 vim.fn.confirm = real_confirm

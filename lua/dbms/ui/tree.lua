@@ -52,9 +52,13 @@ local TEXT_HL = {
     loading = 'DbmsDetail',
     empty = 'DbmsDetail',
     hint = 'DbmsDetail',
+    root = 'DbmsSource',
     unsupported = 'DbmsDetail',
     error = 'DbmsError',
 }
+
+---The root node holding every source.
+local ROOT_ID = 'db'
 
 local state = {
     ---@type NuiTree|nil
@@ -64,6 +68,8 @@ local state = {
     data = {},
     ---node id → true
     expanded = {},
+    ---node id → true once it has been rendered (for expanded-by-default nodes)
+    seen = {},
     ---node id → true while a load is running
     loading = {},
     ---node id → token of the newest load; older results are dropped
@@ -385,18 +391,32 @@ end
 
 ---@return NuiTree.Node[]
 local function root_nodes()
-    local nodes = { Node({ id = 'title', kind = 'title', text = '' }) }
     local list = require('dbms.sources').list()
+    local children = {}
     if #list == 0 then
         table.insert(
-            nodes,
-            Node({ id = 'hint', kind = 'hint', text = 'No sources: press A to add one' })
+            children,
+            Node({ id = 'db/hint', kind = 'hint', text = 'No sources: press A to add one' })
         )
     end
     for _, src in ipairs(list) do
-        table.insert(nodes, source_node(src))
+        table.insert(children, source_node(src))
     end
-    return nodes
+    -- The root starts expanded; once seen, the user's collapse sticks.
+    if not state.seen[ROOT_ID] then
+        state.seen[ROOT_ID] = true
+        state.expanded[ROOT_ID] = true
+    end
+    return {
+        Node({ id = 'title', kind = 'title', text = '' }),
+        Node({
+            id = ROOT_ID,
+            kind = 'root',
+            icon = ICONS.title,
+            text = 'Database',
+            expandable = true,
+        }, children),
+    }
 end
 
 -- Rendering ------------------------------------------------------------------

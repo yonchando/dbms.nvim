@@ -79,7 +79,8 @@ local function expand(id)
 end
 
 panel.open()
-T('no sources hint', lines()[3]:find('No sources: press A to add one', 1, true) ~= nil)
+T('line 3 is the Database root', lines()[3]:find('Database', 1, true) ~= nil)
+T('no sources hint under root', lines()[4]:find('No sources: press A to add one', 1, true) ~= nil)
 panel.close()
 
 sources.add('pg', 'postgresql://u@h/db')
@@ -93,9 +94,24 @@ T(
 )
 T('line 2 blank', lines()[2] == '')
 T(
-    'line 3 first source',
-    lines()[3]:find('pg', 1, true) ~= nil and lines()[3]:find('postgresql', 1, true) ~= nil
+    'line 3 Database root',
+    vim.trim(lines()[3]):find('Database$') ~= nil and node('db'):is_expanded()
 )
+T(
+    'line 4 first source, indented under root',
+    lines()[4]:find('pg', 1, true) ~= nil
+        and lines()[4]:find('postgresql', 1, true) ~= nil
+        and node('src:pg'):get_depth() == 2
+)
+
+-- collapsing the root hides sources and stays collapsed after reopen
+tree.toggle(node('db'))
+T('root collapse hides sources', #lines() == 3)
+panel.close()
+panel.open()
+T('root stays collapsed after reopen', #lines() == 3)
+tree.toggle(node('db'))
+T('root expands again', LINE_OF('lite') ~= nil)
 
 -- pgsql: source -> schemas -> groups -> table -> columns/keys/indexes
 expand('src:pg')
