@@ -1,0 +1,107 @@
+*dbms.txt*  tree-sitter-dbml and vim-dadbod in one setup()
+
+==============================================================================
+CONTENTS                                                       *dbms-contents*
+
+  1. Introduction ............................ |dbms-introduction|
+  2. Setup ................................... |dbms-setup|
+  3. Configuration ........................... |dbms-config|
+  4. Commands ................................ |dbms-commands|
+
+==============================================================================
+1. INTRODUCTION                                            *dbms-introduction*
+
+dbms.nvim provides:
+
+- the `dbml` filetype for `*.dbml` files, with highlighting, indentation and
+  folding from https://github.com/yonchando/tree-sitter-dbml
+- https://github.com/tpope/vim-dadbod
+- https://github.com/kristijanhusak/vim-dadbod-ui
+- https://github.com/kristijanhusak/vim-dadbod-completion
+
+With vim.pack, the dadbod plugins that are enabled are installed with
+|vim.pack.add()| when |dbms.setup()| runs.
+
+                                                                  *dbms-lazy*
+With lazy.nvim, dbms.nvim installs nothing. Add the dadbod plugins you enable
+to `dependencies`; |dbms.setup()| only configures them and warns about any
+enabled plugin that is missing: >lua
+    {
+        'yonchando/dbms.nvim',
+        dependencies = {
+            'nvim-treesitter/nvim-treesitter',
+            'tpope/vim-dadbod',
+            'kristijanhusak/vim-dadbod-ui',
+            'kristijanhusak/vim-dadbod-completion',
+        },
+        opts = {},
+    }
+<
+
+==============================================================================
+2. SETUP                                                          *dbms-setup*
+
+                                                                *dbms.setup()*
+require('dbms').setup({opts})
+    Merge {opts} into the defaults (|dbms-config|), install and attach the
+    dbml parser, then install and configure the enabled dadbod plugins.
+
+==============================================================================
+3. CONFIGURATION                                                 *dbms-config*
+
+Defaults: >lua
+    {
+        treesitter = {
+            enabled = true,
+            auto_install = true,
+            highlight = true,
+            indent = true,
+            fold = true,
+            url = 'https://github.com/yonchando/tree-sitter-dbml',
+            branch = 'main',
+        },
+        dadbod = { enabled = true },
+        ui = {
+            enabled = true,
+            -- vim.g['db_ui_' .. key] = value
+            config = { use_nerd_fonts = 1, win_position = 'left', winwidth = 40 },
+        },
+        completion = {
+            enabled = true,
+            filetypes = { 'sql', 'mysql', 'plsql' },
+            engine = 'auto',
+        },
+        dbs = nil,
+    }
+<
+                                                        *dbms-config-treesitter*
+treesitter.auto_install   Install the parser with nvim-treesitter if missing.
+treesitter.highlight      Call |vim.treesitter.start()| in dbml buffers.
+treesitter.indent         Use nvim-treesitter's 'indentexpr'.
+treesitter.fold           Use 'foldmethod' expr with |vim.treesitter.foldexpr()|.
+
+                                                            *dbms-config-ui*
+ui.config                 Each key is written to `vim.g['db_ui_' .. key]`,
+                          e.g. `save_location` sets `g:db_ui_save_location`.
+                          See |db-ui| for the options.
+
+                                                    *dbms-config-completion*
+completion.filetypes      Filetypes that get dadbod completion.
+completion.engine         "auto" picks blink.cmp, then nvim-cmp, then
+                          'omnifunc'. Or force "blink", "cmp" or "omni".
+
+                                                           *dbms-config-dbs*
+dbs                       Written to `g:dbs` (dadbod-ui connections).
+
+`ui` and `completion` need `dadbod`: with `dadbod.enabled = false` both are
+ignored.
+
+==============================================================================
+4. COMMANDS                                                    *dbms-commands*
+
+                                                          *:DbmsInstallParser*
+:DbmsInstallParser        Install the tree-sitter-dbml parser.
+
+:checkhealth dbms         Check Neovim, the parser, build tools and dadbod.
+
+ vim:tw=78:ts=8:ft=help:norl:
