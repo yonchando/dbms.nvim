@@ -13,6 +13,17 @@ M.defaults = {
         url = 'https://github.com/yonchando/tree-sitter-dbml',
         branch = 'main',
     },
+    -- Built-in DBML formatter (needs the dbml parser): gq, :DbmsFormat.
+    format = {
+        enabled = true,
+        -- Format *.dbml buffers before writing them.
+        on_save = false,
+        -- Align column names and types inside tables.
+        align = true,
+        -- Indent unit: a number of spaces or a string such as '\t'.
+        -- nil follows the buffer's 'shiftwidth' and 'expandtab'.
+        indent = nil,
+    },
     -- https://github.com/tpope/vim-dadbod
     -- ui and completion need dadbod: with dadbod.enabled = false both are ignored.
     dadbod = {

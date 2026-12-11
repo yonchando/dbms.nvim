@@ -30,7 +30,7 @@ if [ -z "$NUI_DIR" ]; then
     exit 2
 fi
 
-ORDER=(config dadbod treesitter url sources drivers tree panel console)
+ORDER=(config dadbod treesitter format url sources drivers tree panel console)
 if [ $# -gt 0 ]; then
     ORDER=("$@")
 fi

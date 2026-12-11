@@ -90,6 +90,22 @@ local function attach(buf)
     if ts.indent and pcall(require, 'nvim-treesitter') then
         vim.bo[buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
     end
+
+    local fmt = config.options.format
+    if fmt.enabled then
+        vim.bo[buf].formatexpr = "v:lua.require'dbms.format'.formatexpr()"
+        local group = vim.api.nvim_create_augroup('dbms_format', { clear = false })
+        vim.api.nvim_clear_autocmds({ group = group, buffer = buf })
+        if fmt.on_save then
+            vim.api.nvim_create_autocmd('BufWritePre', {
+                group = group,
+                buffer = buf,
+                callback = function()
+                    require('dbms.format').format_buf(buf)
+                end,
+            })
+        end
+    end
 end
 
 function M.setup()

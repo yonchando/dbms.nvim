@@ -3,7 +3,8 @@
 Database tooling for Neovim in one `setup()`:
 
 - [tree-sitter-dbml](https://github.com/yonchando/tree-sitter-dbml): `dbml` filetype,
-  highlighting, indentation and folding for `*.dbml` files.
+  highlighting, indentation and folding for `*.dbml` files, plus a built-in
+  [formatter](#formatting).
 - **Database panel** (`:Dbms`): a right-side panel built with
   [nui.nvim](https://github.com/MunifTanjim/nui.nvim) to save database sources, browse their
   schemas, tables, columns, keys and indexes, and write queries in SQL consoles.
@@ -134,6 +135,41 @@ The panel's **Diagrams** section, below Consoles, lists the `.dbml` files in
 `ui.diagram.dir`. With the cursor in that section, `n` asks for a name and creates
 `<name>.dbml`. `<CR>` opens a file, `r` renames it and `d` deletes it.
 
+## Formatting
+
+`.dbml` buffers have a built-in formatter, built on the tree-sitter-dbml parser:
+
+- `gq{motion}` (for example `gggqG`) formats through `'formatexpr'`.
+- `:DbmsFormat` formats the buffer. `:'<,'>DbmsFormat` formats only the definitions that the range touches.
+- With `format.on_save = true`, buffers are formatted before they are written.
+
+The formatter puts one item per line and normalizes spacing (`[pk, not null]`, `ref: > users.id`,
+`varchar(255)`). It aligns column names and types inside a table, puts a blank line between blocks,
+and keeps runs of one-line `Ref:` together. Strings, `'''notes'''`, `` `expressions` ``, quoted names
+and comments keep their exact text. A buffer with a syntax error is left as it is.
+
+The indent follows `'shiftwidth'` and `'expandtab'`, unless you set `format.indent`.
+
+To use it from [conform.nvim](https://github.com/stevearc/conform.nvim):
+
+```lua
+require('conform').setup({
+    formatters_by_ft = { dbml = { 'dbms' } },
+    formatters = {
+        dbms = {
+            format = function(_, ctx, lines, callback)
+                local f = require('dbms.format')
+                local out, err = f.format_text(table.concat(lines, '\n'), f.buf_opts(ctx.buf))
+                if not out then
+                    return callback(err)
+                end
+                callback(nil, vim.split(out:gsub('\n$', ''), '\n', { plain = true }))
+            end,
+        },
+    },
+})
+```
+
 ## Configuration
 
 Defaults:
@@ -148,6 +184,12 @@ require('dbms').setup({
         fold = true,
         url = 'https://github.com/yonchando/tree-sitter-dbml',
         branch = 'main',
+    },
+    format = {
+        enabled = true, -- 'formatexpr' (gq) in dbml buffers
+        on_save = false, -- format before writing
+        align = true, -- align column names and types in tables
+        indent = nil, -- nil: 'shiftwidth'/'expandtab'; or a number of spaces, or '\t'
     },
     -- ui and completion need dadbod: with dadbod.enabled = false both are ignored.
     dadbod = { enabled = true },
@@ -193,6 +235,7 @@ into it.
 | --- | --- |
 | `:Dbms` | Toggle the database panel |
 | `:DbmsInstallParser` | Install the tree-sitter-dbml parser |
+| `:[range]DbmsFormat` | Format the DBML buffer, or the definitions in the range |
 | `:checkhealth dbms` | Check the parser, dependencies and database clients |
 
 ## Tests

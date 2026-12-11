@@ -8,6 +8,7 @@ CONTENTS                                                       *dbms-contents*
   3. Database panel .......................... |dbms-panel|
   4. Consoles ................................ |dbms-console|
      Diagrams ................................ |dbms-diagram|
+     Formatting .............................. |dbms-format|
   5. Configuration ........................... |dbms-config|
   6. Commands ................................ |dbms-commands|
 
@@ -105,6 +106,17 @@ The panel's Diagrams section, below Consoles, lists the `.dbml` files in
 `ui.diagram.dir`. With the cursor in that section, `n` asks for a name and
 creates `<name>.dbml`; `<CR>` opens a file, `r` renames it, `d` deletes it.
 
+                                                                 *dbms-format*
+DBML buffers have a built-in formatter, built on the tree-sitter-dbml parser.
+`gq` uses it through 'formatexpr' (`gggqG` formats the whole file), and so
+does |:DbmsFormat|. It puts one item per line, normalizes spacing, aligns
+column names and types inside tables, and puts a blank line between blocks.
+Strings, notes, expressions, quoted names and comments keep their exact text.
+A buffer with a syntax error is left unchanged. Lua API: >lua
+    require('dbms.format').format_text(text, opts)  -- string|nil, err
+    require('dbms.format').format_buf(buf, range)   -- boolean
+<
+
 ==============================================================================
 5. CONFIGURATION                                                 *dbms-config*
 
@@ -118,6 +130,12 @@ Defaults: >lua
             fold = true,
             url = 'https://github.com/yonchando/tree-sitter-dbml',
             branch = 'main',
+        },
+        format = {
+            enabled = true,
+            on_save = false,
+            align = true,
+            indent = nil,
         },
         dadbod = { enabled = true },
         ui = {
@@ -155,6 +173,13 @@ treesitter.highlight      Call |vim.treesitter.start()| in dbml buffers.
 treesitter.indent         Use nvim-treesitter's 'indentexpr'.
 treesitter.fold           Use 'foldmethod' expr with |vim.treesitter.foldexpr()|.
 
+                                                        *dbms-config-format*
+format.enabled            Set 'formatexpr' in dbml buffers (|dbms-format|).
+format.on_save            Format dbml buffers before they are written.
+format.align              Align column names and types inside tables.
+format.indent             Indent unit: a number of spaces or a string such
+                          as "\t". nil follows 'shiftwidth' and 'expandtab'.
+
                                                             *dbms-config-ui*
 ui.position, ui.width     Side and width of the panel.
 ui.sources_file           JSON file with the saved sources.
@@ -187,6 +212,10 @@ ignored.
 
                                                           *:DbmsInstallParser*
 :DbmsInstallParser        Install the tree-sitter-dbml parser.
+
+                                                                *:DbmsFormat*
+:[range]DbmsFormat        Format the DBML buffer. With a range, format only
+                          the top-level definitions the range touches.
 
 :checkhealth dbms         Check Neovim, the parser, dependencies and the
                           database clients.
