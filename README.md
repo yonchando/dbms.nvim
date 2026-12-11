@@ -4,7 +4,7 @@ Database tooling for Neovim in one `setup()`:
 
 - [tree-sitter-dbml](https://github.com/yonchando/tree-sitter-dbml): `dbml` filetype,
   highlighting, indentation and folding for `*.dbml` files, plus a built-in
-  [formatter](#formatting).
+  [formatter](#formatting) and [completion](#dbml-completion).
 - **Database panel** (`:Dbms`): a right-side panel built with
   [nui.nvim](https://github.com/MunifTanjim/nui.nvim) to save database sources, browse their
   schemas, tables, columns, keys and indexes, and write queries in SQL consoles.
@@ -170,6 +170,25 @@ require('conform').setup({
 })
 ```
 
+## DBML completion
+
+`.dbml` buffers get completion from the file itself. It uses the same engine as SQL completion:
+blink.cmp (v1 or v2), nvim-cmp or `'omnifunc'` (`<C-x><C-o>`). It does not need dadbod.
+
+| Where | Suggestions |
+| --- | --- |
+| Start of a line | `Table`, `Ref`, `enum`, `TableGroup`, … as snippets; in a table: `indexes`, `checks`, `Note`, `records` |
+| After a column name | Column types, the file's enums, and `completion.dbml.types` |
+| Inside `[ … ]` | Settings for that spot: column (`pk`, `not null`, `default:`, `ref:`, …), index, ref, table or group |
+| After `delete:` / `update:` / `type:` | `cascade`, `set null`, `no action`, … / `btree`, `hash` |
+| `Ref:` lines, `Ref { }`, `[ref: > …]` | Tables and aliases; after `table.` the columns of that table (columns from `~partials` included) |
+| `~` | TablePartial names |
+| `indexes { }`, `records (…)` | Columns of the table |
+| `TableGroup { }` | Tables |
+| `enum.` in a records row | That enum's values |
+
+Nothing is suggested inside strings or comments.
+
 ## Configuration
 
 Defaults:
@@ -222,6 +241,11 @@ require('dbms').setup({
         enabled = true,
         filetypes = { 'sql', 'mysql', 'plsql' },
         engine = 'auto', -- 'auto' | 'blink' | 'cmp' | 'omni'
+        -- DBML completion in *.dbml buffers (works without dadbod)
+        dbml = {
+            enabled = true,
+            types = {}, -- extra column types to offer
+        },
     },
 })
 ```

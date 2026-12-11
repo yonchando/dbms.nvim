@@ -9,6 +9,7 @@ CONTENTS                                                       *dbms-contents*
   4. Consoles ................................ |dbms-console|
      Diagrams ................................ |dbms-diagram|
      Formatting .............................. |dbms-format|
+     Completion .............................. |dbms-dbml-completion|
   5. Configuration ........................... |dbms-config|
   6. Commands ................................ |dbms-commands|
 
@@ -117,6 +118,22 @@ A buffer with a syntax error is left unchanged. Lua API: >lua
     require('dbms.format').format_buf(buf, range)   -- boolean
 <
 
+                                                        *dbms-dbml-completion*
+DBML buffers get completion from the file itself, through the same engine as
+SQL completion (blink.cmp, nvim-cmp or 'omnifunc'); dadbod is not needed.
+What is offered depends on the cursor:
+- start of a line: `Table`, `Ref`, `enum`, ... (snippets); in a table body
+  `indexes`, `checks`, `Note`, `records`
+- after a column name: column types, the file's enums, `completion.dbml.types`
+- inside `[ ... ]`: the settings valid there (column, index, ref, table, group);
+  after `delete:`/`update:` the actions, after `type:` `btree`/`hash`
+- `Ref:` lines, `Ref { }` and `[ref: > ...]`: tables and aliases, and after
+  `table.` that table's columns (`~partial` columns included)
+- after `~`: TablePartial names; in `TableGroup { }`: tables
+- in `indexes { }` and `records (...)`: the table's columns
+- `enum.` in a records row: that enum's values
+Nothing is offered inside strings or comments.
+
 ==============================================================================
 5. CONFIGURATION                                                 *dbms-config*
 
@@ -164,6 +181,7 @@ Defaults: >lua
             enabled = true,
             filetypes = { 'sql', 'mysql', 'plsql' },
             engine = 'auto',
+            dbml = { enabled = true, types = {} },
         },
     }
 <
@@ -200,9 +218,12 @@ ui.console.result         Where the result opens, never over the query:
 completion.filetypes      Filetypes that get dadbod completion.
 completion.engine         "auto" picks blink.cmp, then nvim-cmp, then
                           'omnifunc'. Or force "blink", "cmp" or "omni".
+                          DBML completion uses the same engine.
+completion.dbml.enabled   Completion in dbml buffers (|dbms-dbml-completion|).
+completion.dbml.types     Extra column types to offer.
 
 `ui` and `completion` need `dadbod`: with `dadbod.enabled = false` both are
-ignored.
+ignored, except `completion.dbml`, which needs no dadbod.
 
 ==============================================================================
 6. COMMANDS                                                    *dbms-commands*

@@ -11,6 +11,9 @@ function M.setup(opts)
     if o.dadbod.enabled then
         require('dbms.dadbod').setup()
     end
+    if o.completion.dbml.enabled then
+        require('dbms.completion').setup()
+    end
 end
 
 return M

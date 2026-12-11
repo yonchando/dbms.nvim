@@ -65,6 +65,13 @@ M.defaults = {
         filetypes = { 'sql', 'mysql', 'plsql' },
         -- "auto" (blink.cmp, then nvim-cmp, then omnifunc) | "blink" | "cmp" | "omni"
         engine = 'auto',
+        -- Built-in completion in *.dbml buffers: keywords, types, settings and the
+        -- file's tables, columns and enums. Works without dadbod.
+        dbml = {
+            enabled = true,
+            -- Extra column types to offer.
+            types = {},
+        },
     },
 }
 
