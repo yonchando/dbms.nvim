@@ -9,13 +9,17 @@ function DONE()
     print(FAILS == 0 and 'ALL PASS' or (FAILS .. ' FAILED'))
 end
 
----Point sources and consoles at a fresh temp dir.
+---Point sources, consoles and diagrams at a fresh temp dir.
 ---@return string dir
 function TMP_CONFIG(extra)
     local dir = vim.fn.tempname()
     vim.fn.mkdir(dir, 'p')
     require('dbms.config').setup(vim.tbl_deep_extend('force', {
-        ui = { sources_file = dir .. '/sources.json', console = { dir = dir .. '/console' } },
+        ui = {
+            sources_file = dir .. '/sources.json',
+            console = { dir = dir .. '/console' },
+            diagram = { dir = dir .. '/diagram' },
+        },
     }, extra or {}))
     return dir
 end

@@ -64,7 +64,7 @@ M.RESULT_MODS = {
 
 local warned_result = false
 
----@return string modifier, e.g. 'botright'
+---@return string modifier // e.g. 'botright'
 function M.result_mods()
     local value = opts().console.result
     local mods = M.RESULT_MODS[value]
@@ -186,6 +186,8 @@ function M.open_file(source, path)
     -- Remember it as the source's most recent console (not via mtime: touching the file
     -- of an open buffer makes Neovim warn that it changed on disk).
     vim.fn.writefile({ vim.fs.basename(path) }, vim.fs.dirname(path) .. '/' .. RECENT_FILE)
+    -- A new file shows up in the panel's Consoles section (no-op when the panel is closed).
+    require('dbms.ui.tree').request_render()
 
     local buf = vim.fn.bufadd(path)
     -- Already visible in this tab: just go there (keeps unsaved changes, no :edit).
@@ -281,6 +283,74 @@ function M.query(source, schema, object)
     vim.api.nvim_win_set_buf(0, buf)
     bind(buf, source.url)
     M.run('%')
+end
+
+---Rename a console file to `name` (`ext` added, default .sql). An open buffer of the
+---file follows it; the file must not have unsaved changes there.
+---@param path string
+---@param name string
+---@param ext? string e.g. '.sql' (default) or '.dbml'
+---@return string|nil new_path, string|nil err
+function M.rename_file(path, name, ext)
+    ext = ext or '.sql'
+    name = M.sanitize(name):gsub(vim.pesc(ext) .. '$', '')
+    if name == '' then
+        return nil, 'empty name'
+    end
+    local dir = vim.fs.dirname(path)
+    local new_path = dir .. '/' .. name .. ext
+    if new_path == path then
+        return new_path
+    end
+    if vim.fn.filereadable(new_path) == 1 then
+        return nil, name .. ext .. ' already exists'
+    end
+    local buf = vim.fn.bufnr('^' .. vim.fn.escape(path, '\\^$.*~[]') .. '$')
+    if buf ~= -1 and vim.bo[buf].modified then
+        return nil, vim.fs.basename(path) .. ' has unsaved changes'
+    end
+    local ok, err = vim.uv.fs_rename(path, new_path)
+    if not ok then
+        return nil, err
+    end
+    if buf ~= -1 then
+        vim.api.nvim_buf_set_name(buf, new_path)
+        -- Re-read under the new name (clears "not edited", so :w works without !),
+        -- and drop the alternate buffer :file left with the old name.
+        if vim.api.nvim_buf_is_loaded(buf) then
+            vim.api.nvim_buf_call(buf, function()
+                vim.cmd('silent keepalt edit!')
+            end)
+        end
+        local old = vim.fn.bufnr('^' .. vim.fn.escape(path, '\\^$.*~[]') .. '$')
+        if old ~= -1 and old ~= buf then
+            pcall(vim.api.nvim_buf_delete, old, { force = true })
+        end
+    end
+    local marker = dir .. '/' .. RECENT_FILE
+    if vim.fn.filereadable(marker) == 1 and vim.fn.readfile(marker)[1] == vim.fs.basename(path) then
+        vim.fn.writefile({ vim.fs.basename(new_path) }, marker)
+    end
+    return new_path
+end
+
+---Delete a console file and wipe its buffer (windows showing it get an empty buffer).
+---@param path string
+---@return boolean ok, string|nil err
+function M.delete_file(path)
+    local buf = vim.fn.bufnr('^' .. vim.fn.escape(path, '\\^$.*~[]') .. '$')
+    if vim.fn.delete(path) ~= 0 then
+        return false, 'cannot delete ' .. path
+    end
+    if buf ~= -1 then
+        for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+            vim.api.nvim_win_call(win, function()
+                vim.cmd('enew')
+            end)
+        end
+        pcall(vim.api.nvim_buf_delete, buf, { force = true })
+    end
+    return true
 end
 
 ---Rename a source's console folder (if it has one and the new name is free).

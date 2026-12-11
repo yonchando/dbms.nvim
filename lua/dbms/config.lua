@@ -43,6 +43,10 @@ M.defaults = {
             -- Where dadbod's result opens: 'bottom' | 'top' | 'right' | 'left' | 'tab'
             result = 'bottom',
         },
+        diagram = {
+            -- Diagrams are files: <dir>/<name>.dbml
+            dir = vim.fn.stdpath('data') .. '/dbms/diagram',
+        },
     },
     -- https://github.com/kristijanhusak/vim-dadbod-completion
     completion = {

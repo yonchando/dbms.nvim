@@ -21,9 +21,28 @@ local function warn(msg)
     vim.notify('dbms.nvim: ' .. msg, vim.log.levels.WARN)
 end
 
----<CR>: query a table or view; anything else expands / collapses.
+---Whether the node is in the Diagrams section.
+---@param node NuiTree.Node|nil
+---@return boolean
+local function in_diagrams(node)
+    return node ~= nil and (node.id == 'diagrams' or vim.startswith(node.id, 'diagrams/'))
+end
+
+---<CR>: query a table or view, open a console / diagram file; anything else expands /
+---collapses.
 function M.enter()
     local node = tree().node_under_cursor()
+    if node and node.kind == 'diagram' then
+        require('dbms.diagram').open_file(node.path)
+        return
+    end
+    if node and node.kind == 'console' then
+        local src = require('dbms.sources').get(node.source)
+        if src then
+            require('dbms.console').open_file(src, node.path)
+        end
+        return
+    end
     if node and (node.kind == 'table' or node.kind == 'view') then
         local src = require('dbms.sources').get(node.source)
         if src then
@@ -42,7 +61,11 @@ function M.open_console()
     require('dbms.console').open_recent(src)
 end
 
+---n: new diagram in the Diagrams section, else new console for the source.
 function M.new_console()
+    if in_diagrams(tree().node_under_cursor()) then
+        return require('dbms.diagram').new()
+    end
     local src = current_source()
     if not src then
         return warn('move the cursor to a source first')
@@ -127,7 +150,31 @@ function M.add_source()
     end)
 end
 
+---r on a console / diagram file: rename it.
+---@param node NuiTree.Node
+local function rename_file(node)
+    local diagram = node.kind == 'diagram'
+    local old = vim.fn.fnamemodify(node.path, ':t:r')
+    local prompt = diagram and 'Rename diagram: ' or 'Rename console: '
+    vim.ui.input({ prompt = prompt, default = old }, function(name)
+        if not name or vim.trim(name) == old then
+            return
+        end
+        local _, err =
+            require(diagram and 'dbms.diagram' or 'dbms.console').rename_file(node.path, name)
+        if err then
+            return warn(err)
+        end
+        tree().render()
+    end)
+end
+
+---r: rename the console / diagram file under the cursor, else its source.
 function M.rename_source()
+    local node = tree().node_under_cursor()
+    if node and (node.kind == 'console' or node.kind == 'diagram') then
+        return rename_file(node)
+    end
     local src = current_source()
     if not src then
         return warn('move the cursor to a source first')
@@ -146,7 +193,26 @@ function M.rename_source()
     end)
 end
 
+---d on a console / diagram file: delete it (asks first).
+---@param node NuiTree.Node
+local function delete_file(node)
+    local what = node.kind == 'diagram' and 'diagram' or 'console'
+    if vim.fn.confirm(('Delete %s "%s"?'):format(what, node.text), '&Yes\n&No', 2) ~= 1 then
+        return
+    end
+    local ok, err = require('dbms.console').delete_file(node.path)
+    if not ok then
+        return warn(err)
+    end
+    tree().render()
+end
+
+---d: delete the console / diagram file under the cursor, else its source.
 function M.delete_source()
+    local node = tree().node_under_cursor()
+    if node and (node.kind == 'console' or node.kind == 'diagram') then
+        return delete_file(node)
+    end
     local src = current_source()
     if not src then
         return warn('move the cursor to a source first')

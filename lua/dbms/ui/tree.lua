@@ -1,5 +1,6 @@
 ---Database tree (nui.tree): title → sources → [schemas →] Tables / Views / Sequences
----→ table → Columns / Keys / Indexes.
+---→ table → Columns / Keys / Indexes; then Consoles → sources → console files;
+---then Diagrams → .dbml files.
 ---
 ---Loaded data and expand state live in module-level `state`, outside the NuiTree, so
 ---reopening the panel restores both. Every change rebuilds the node list from `state`
@@ -26,6 +27,10 @@ local ICONS = {
     column = '\u{F0835}',
     key = '\u{F0306}',
     index = '\u{F0339}',
+    consoles = '\u{F018D}', -- nf-md-console
+    console = '\u{F0219}', -- nf-md-file
+    diagrams = '\u{F1049}', -- nf-md-sitemap
+    diagram = '\u{F0219}',
 }
 
 local DRIVER_ICONS = {
@@ -53,12 +58,21 @@ local TEXT_HL = {
     empty = 'DbmsDetail',
     hint = 'DbmsDetail',
     root = 'DbmsSource',
+    consoles_root = 'DbmsSource',
+    console_source = 'DbmsSource',
+    console = 'DbmsItem',
+    diagrams_root = 'DbmsSource',
+    diagram = 'DbmsItem',
     unsupported = 'DbmsDetail',
     error = 'DbmsError',
 }
 
 ---The root node holding every source.
 local ROOT_ID = 'db'
+---The root node holding every source's console files.
+local CONSOLES_ID = 'consoles'
+---The root node holding the .dbml diagram files.
+local DIAGRAMS_ID = 'diagrams'
 
 local state = {
     ---@type NuiTree|nil
@@ -389,6 +403,101 @@ local function source_node(src)
     }, children)
 end
 
+---Expanded by default the first time it is rendered; afterwards the user's choice sticks.
+---@param id string
+local function expand_once(id)
+    if not state.seen[id] then
+        state.seen[id] = true
+        state.expanded[id] = true
+    end
+end
+
+---Consoles root: source → its console files (read from disk on every render).
+---@param list dbms.Source[]
+---@return NuiTree.Node
+local function consoles_root(list)
+    local console = require('dbms.console')
+    local drivers = require('dbms.drivers')
+    local children = {}
+    if #list == 0 then
+        table.insert(children, message(CONSOLES_ID, 'hint', 'No sources'))
+    end
+    for _, src in ipairs(list) do
+        local id = 'con:' .. src.name
+        local files = {}
+        for _, path in ipairs(console.list(src.name)) do
+            local name = vim.fs.basename(path)
+            table.insert(
+                files,
+                Node({
+                    id = id .. '/' .. name,
+                    kind = 'console',
+                    icon = ICONS.console,
+                    text = name,
+                    path = path,
+                    source = src.name,
+                })
+            )
+        end
+        if #files == 0 then
+            files = { message(id, 'empty', '(none: press n)') }
+        end
+        local scheme = drivers.scheme(src.url) or '?'
+        table.insert(
+            children,
+            Node({
+                id = id,
+                kind = 'console_source',
+                icon = DRIVER_ICONS[scheme:lower()] or ICONS.source,
+                text = src.name,
+                detail = '(' .. (files[1].kind == 'console' and #files or 0) .. ')',
+                expandable = true,
+                source = src.name,
+            }, files)
+        )
+    end
+    expand_once(CONSOLES_ID)
+    return Node({
+        id = CONSOLES_ID,
+        kind = 'consoles_root',
+        icon = ICONS.consoles,
+        text = 'Consoles',
+        expandable = true,
+    }, children)
+end
+
+---Diagrams root: the .dbml files (read from disk on every render).
+---@return NuiTree.Node
+local function diagrams_root()
+    local files = {}
+    for _, path in ipairs(require('dbms.diagram').list()) do
+        local name = vim.fs.basename(path)
+        table.insert(
+            files,
+            Node({
+                id = DIAGRAMS_ID .. '/' .. name,
+                kind = 'diagram',
+                icon = ICONS.diagram,
+                text = name,
+                path = path,
+            })
+        )
+    end
+    local count = #files
+    if count == 0 then
+        files = { message(DIAGRAMS_ID, 'empty', '(none: press n)') }
+    end
+    expand_once(DIAGRAMS_ID)
+    return Node({
+        id = DIAGRAMS_ID,
+        kind = 'diagrams_root',
+        icon = ICONS.diagrams,
+        text = 'Diagrams',
+        detail = '(' .. count .. ')',
+        expandable = true,
+    }, files)
+end
+
 ---@return NuiTree.Node[]
 local function root_nodes()
     local list = require('dbms.sources').list()
@@ -402,11 +511,8 @@ local function root_nodes()
     for _, src in ipairs(list) do
         table.insert(children, source_node(src))
     end
-    -- The root starts expanded; once seen, the user's collapse sticks.
-    if not state.seen[ROOT_ID] then
-        state.seen[ROOT_ID] = true
-        state.expanded[ROOT_ID] = true
-    end
+    -- The roots start expanded; once seen, the user's collapse sticks.
+    expand_once(ROOT_ID)
     return {
         Node({ id = 'title', kind = 'title', text = '' }),
         Node({
@@ -416,6 +522,8 @@ local function root_nodes()
             text = 'Database',
             expandable = true,
         }, children),
+        consoles_root(list),
+        diagrams_root(),
     }
 end
 
@@ -563,11 +671,12 @@ end
 ---Forget everything about a source (deleted or renamed).
 ---@param name string
 function M.forget_source(name)
-    local prefix = 'src:' .. name
-    for _, tbl in ipairs({ state.data, state.expanded, state.loading, state.tokens }) do
-        for id in pairs(tbl) do
-            if id == prefix or vim.startswith(id, prefix .. '/') then
-                tbl[id] = nil
+    for _, prefix in ipairs({ 'src:' .. name, 'con:' .. name }) do
+        for _, tbl in ipairs({ state.data, state.expanded, state.loading, state.tokens }) do
+            for id in pairs(tbl) do
+                if id == prefix or vim.startswith(id, prefix .. '/') then
+                    tbl[id] = nil
+                end
             end
         end
     end

@@ -94,12 +94,12 @@ are: special characters such as `@ : / # ? %` are percent-encoded when the sourc
 | Key | Action |
 | --- | --- |
 | `<Tab>` | Expand / collapse |
-| `<CR>` | On a table or view: open `SELECT * … LIMIT 100` and run it; elsewhere: expand / collapse |
+| `<CR>` | On a table or view: open `SELECT * … LIMIT 100` and run it; on a console or diagram file: open it; elsewhere: expand / collapse |
 | `o` | Open the source's most recent console |
-| `n` | New console for the source (asks for a name) |
+| `n` | New console for the source, or a new `.dbml` file in the Diagrams section (asks for a name) |
 | `A` | Add a source: pick a driver, then enter the url (prefilled with `mysql://`, `postgresql://`, …) and a name |
-| `r` | Rename the source |
-| `d` | Delete the source (asks; also offers to delete its consoles) |
+| `r` | Rename the source, or the console / diagram file under the cursor |
+| `d` | Delete the source (asks; also offers to delete its consoles), or the console / diagram file under the cursor (asks) |
 | `R` | Refresh the node under the cursor |
 | `?` | Show the keymaps |
 | `q` | Close the panel |
@@ -109,7 +109,8 @@ are: special characters such as `@ : / # ? %` are percent-encoded when the sourc
 Consoles are SQL files stored per source in `ui.console.dir/<source>/<name>.sql`, so they
 survive restarts. `o` opens the console you opened most recently (or creates `console.sql`),
 and `n` creates a new named one. A console is bound to its source (`b:db`), so
-dadbod-completion works in it.
+dadbod-completion works in it. The panel's **Consoles** section, below Database, lists each
+source's console files; `<CR>` on one opens it.
 
 To run queries, select them in visual mode and press `<CR>` (`ui.console.run`). This runs
 the selection with `:DB`, so one or several statements can be run at once. Normal-mode `<CR>`
@@ -126,6 +127,12 @@ Results open where `ui.console.result` says, never over the query:
 | `'tab'` | a new tab for every run |
 
 Later runs reuse the open result window (bottom/top height: `'previewheight'`).
+
+### Diagrams
+
+The panel's **Diagrams** section, below Consoles, lists the `.dbml` files in
+`ui.diagram.dir`. With the cursor in that section, `n` asks for a name and creates
+`<name>.dbml`. `<CR>` opens a file, `r` renames it and `d` deletes it.
 
 ## Configuration
 
@@ -164,6 +171,9 @@ require('dbms').setup({
             run = '<CR>', -- visual mode only: run the selected queries
             -- where the result opens: 'bottom' | 'top' | 'right' | 'left' | 'tab'
             result = 'bottom',
+        },
+        diagram = {
+            dir = vim.fn.stdpath('data') .. '/dbms/diagram', -- <dir>/<name>.dbml
         },
     },
     completion = {

@@ -144,7 +144,7 @@ local KEYMAPS = {
     },
     {
         keys = { '<CR>' },
-        desc = 'Query table or view / expand',
+        desc = 'Query table/view, open console/diagram / expand',
         fn = function()
             actions().enter()
         end,
@@ -158,7 +158,7 @@ local KEYMAPS = {
     },
     {
         keys = { 'n' },
-        desc = 'New console',
+        desc = 'New console / diagram',
         fn = function()
             actions().new_console()
         end,
@@ -172,14 +172,14 @@ local KEYMAPS = {
     },
     {
         keys = { 'r' },
-        desc = 'Rename source',
+        desc = 'Rename source / console / diagram',
         fn = function()
             actions().rename_source()
         end,
     },
     {
         keys = { 'd' },
-        desc = 'Delete source',
+        desc = 'Delete source / console / diagram',
         fn = function()
             actions().delete_source()
         end,

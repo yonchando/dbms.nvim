@@ -106,10 +106,10 @@ T(
 
 -- collapsing the root hides sources and stays collapsed after reopen
 tree.toggle(node('db'))
-T('root collapse hides sources', #lines() == 3)
+T('root collapse hides sources', lines()[4]:find('Consoles', 1, true) ~= nil)
 panel.close()
 panel.open()
-T('root stays collapsed after reopen', #lines() == 3)
+T('root stays collapsed after reopen', lines()[4]:find('Consoles', 1, true) ~= nil)
 tree.toggle(node('db'))
 T('root expands again', LINE_OF('lite') ~= nil)
 
@@ -170,6 +170,122 @@ T('mysql groups directly under source', node('src:my/g:tables') ~= nil)
 -- oracle: unsupported
 expand('src:ora')
 T('oracle unsupported message', has_line('browsing not supported yet'))
+
+-- Consoles section: source → console files
+local console = require('dbms.console')
+vim.fn.mkdir(console.dir('lite'), 'p')
+vim.fn.writefile({ 'select 1;' }, console.dir('lite') .. '/a.sql')
+vim.fn.writefile({}, console.dir('lite') .. '/b.sql')
+tree.render()
+T('consoles root after database', node('consoles') ~= nil and (LINE_OF('Consoles') or 0) > (LINE_OF('Database') or 99))
+expand('con:lite')
+T(
+    'console files listed',
+    node('con:lite/a.sql') ~= nil
+        and node('con:lite/b.sql') ~= nil
+        and node('con:lite/a.sql').path == console.dir('lite') .. '/a.sql'
+)
+T('source without consoles shows hint', node('con:my') ~= nil)
+expand('con:my')
+T('empty consoles hint', has_line('none: press n'))
+vim.api.nvim_set_current_win(select(2, panel.handles()))
+vim.api.nvim_win_set_cursor(0, { LINE_OF('a.sql'), 0 })
+require('dbms.ui.actions').enter()
+T(
+    'enter opens console file',
+    vim.api.nvim_buf_get_name(0) == console.dir('lite') .. '/a.sql' and vim.b.db == 'sqlite:/tmp/x.db'
+)
+-- r on a console file renames it (and its open buffer)
+vim.api.nvim_set_current_win(select(2, panel.handles()))
+vim.api.nvim_win_set_cursor(0, { LINE_OF('a.sql'), 0 })
+local input = vim.ui.input
+vim.ui.input = function(_, cb)
+    cb('renamed')
+end
+require('dbms.ui.actions').rename_source()
+local renamed = console.dir('lite') .. '/renamed.sql'
+T(
+    'r renames console file',
+    vim.fn.filereadable(renamed) == 1
+        and vim.fn.filereadable(console.dir('lite') .. '/a.sql') == 0
+        and node('con:lite/renamed.sql') ~= nil
+)
+T('open buffer follows rename', vim.fn.bufnr(renamed) ~= -1 and vim.fn.bufnr(console.dir('lite') .. '/a.sql') == -1)
+vim.api.nvim_win_set_cursor(0, { LINE_OF('b.sql'), 0 })
+require('dbms.ui.actions').rename_source()
+T('rename onto existing name refused', vim.fn.filereadable(console.dir('lite') .. '/b.sql') == 1)
+vim.ui.input = input
+
+-- d on a console file deletes it and wipes its buffer
+local confirm = vim.fn.confirm
+vim.fn.confirm = function()
+    return 1
+end
+vim.api.nvim_set_current_win(select(2, panel.handles()))
+vim.api.nvim_win_set_cursor(0, { LINE_OF('renamed.sql'), 0 })
+require('dbms.ui.actions').delete_source()
+vim.fn.confirm = confirm
+T(
+    'd deletes console file',
+    vim.fn.filereadable(renamed) == 0 and vim.fn.bufnr(renamed) == -1 and node('con:lite/renamed.sql') == nil
+)
+T('d on console keeps the source', require('dbms.sources').get('lite') ~= nil and node('con:lite/b.sql') ~= nil)
+T('source rename untouched', require('dbms.sources').get('lite') ~= nil)
+
+-- Diagrams section: .dbml files, after Consoles
+local diagram = require('dbms.diagram')
+tree.render()
+T('diagrams root after consoles', node('diagrams') ~= nil and (LINE_OF('Diagrams') or 0) > (LINE_OF('Consoles') or 99))
+T('empty diagrams hint', node('diagrams/empty') ~= nil)
+vim.fn.mkdir(diagram.root(), 'p')
+vim.fn.writefile({ 'Table users {}' }, diagram.root() .. '/a.dbml')
+vim.fn.writefile({}, diagram.root() .. '/notes.txt')
+tree.render()
+T(
+    'diagram files listed',
+    node('diagrams/a.dbml') ~= nil
+        and node('diagrams/a.dbml').path == diagram.root() .. '/a.dbml'
+        and node('diagrams/notes.txt') == nil
+)
+vim.api.nvim_set_current_win(select(2, panel.handles()))
+vim.api.nvim_win_set_cursor(0, { LINE_OF('a.dbml'), 0 })
+require('dbms.ui.actions').enter()
+T('enter opens diagram file', vim.api.nvim_buf_get_name(0) == diagram.root() .. '/a.dbml')
+
+-- n in the Diagrams section creates a .dbml file
+input = vim.ui.input
+vim.ui.input = function(_, cb)
+    cb('erd')
+end
+vim.api.nvim_set_current_win(select(2, panel.handles()))
+vim.api.nvim_win_set_cursor(0, { LINE_OF('Diagrams'), 0 })
+require('dbms.ui.actions').new_console()
+SETTLE()
+local erd = diagram.root() .. '/erd.dbml'
+T('n on diagrams creates file', vim.fn.filereadable(erd) == 1 and vim.api.nvim_buf_get_name(0) == erd)
+T('new diagram listed', node('diagrams/erd.dbml') ~= nil)
+
+-- r / d on a diagram file
+vim.ui.input = function(_, cb)
+    cb('schema')
+end
+vim.api.nvim_set_current_win(select(2, panel.handles()))
+vim.api.nvim_win_set_cursor(0, { LINE_OF('erd.dbml'), 0 })
+require('dbms.ui.actions').rename_source()
+local schema = diagram.root() .. '/schema.dbml'
+T('r renames diagram', vim.fn.filereadable(schema) == 1 and vim.fn.filereadable(erd) == 0 and node('diagrams/schema.dbml') ~= nil)
+vim.ui.input = input
+confirm = vim.fn.confirm
+vim.fn.confirm = function()
+    return 1
+end
+vim.api.nvim_win_set_cursor(0, { LINE_OF('schema.dbml'), 0 })
+require('dbms.ui.actions').delete_source()
+vim.fn.confirm = confirm
+T('d deletes diagram', vim.fn.filereadable(schema) == 0 and node('diagrams/schema.dbml') == nil)
+
+tree.forget_source('lite')
+T('forget clears console expand state', not tree._state().expanded['con:lite'])
 
 -- errors become error nodes
 runner.run = function(_, cb)

@@ -7,6 +7,7 @@ CONTENTS                                                       *dbms-contents*
   2. Setup ................................... |dbms-setup|
   3. Database panel .......................... |dbms-panel|
   4. Consoles ................................ |dbms-console|
+     Diagrams ................................ |dbms-diagram|
   5. Configuration ........................... |dbms-config|
   6. Commands ................................ |dbms-commands|
 
@@ -68,15 +69,18 @@ Loaded data and expanded nodes are kept when the panel is closed.
                                                             *dbms-panel-keys*
   <Tab>     Expand / collapse
   <CR>      On a table or view: open `SELECT * ... LIMIT n` and run it;
-            elsewhere: expand / collapse
+            on a console or diagram file: open it; elsewhere: expand / collapse
   o         Open the source's most recent console
-  n         New console for the source (asks for a name)
+  n         New console for the source, or a new .dbml file in the
+            Diagrams section (asks for a name)
   A         Add a source: pick a driver, then enter the url (prefilled with
             the driver's prefix, e.g. `postgresql://`) and a name. Special
             characters in the user name and password (`@ : / # ? %`) are
             percent-encoded when the source is saved.
-  r         Rename the source
-  d         Delete the source (asks; also offers to delete its consoles)
+  r         Rename the source, or the console / diagram file under the
+            cursor
+  d         Delete the source (asks; also offers to delete its consoles),
+            or the console / diagram file under the cursor (asks)
   R         Refresh the node under the cursor
   ?         Show the keymaps
   q         Close the panel
@@ -89,9 +93,17 @@ console of the source that was opened most recently (or creates
 `console.sql`), `n` creates a new named one. A console is bound to its source
 (`b:db`), so dadbod-completion works in it.
 
+The panel's Consoles section, below Database, lists every source and its
+console files; `<CR>` on a file opens it.
+
 To run queries, select them in visual mode and press `<CR>`
 (`ui.console.run`): the selection runs with `:DB`, so one or several
 statements run at once. There is no normal-mode run.
+
+                                                                *dbms-diagram*
+The panel's Diagrams section, below Consoles, lists the `.dbml` files in
+`ui.diagram.dir`. With the cursor in that section, `n` asks for a name and
+creates `<name>.dbml`; `<CR>` opens a file, `r` renames it, `d` deletes it.
 
 ==============================================================================
 5. CONFIGURATION                                                 *dbms-config*
@@ -126,6 +138,9 @@ Defaults: >lua
                 run = '<CR>',
                 result = 'bottom',
             },
+            diagram = {
+                dir = vim.fn.stdpath('data') .. '/dbms/diagram',
+            },
         },
         completion = {
             enabled = true,
@@ -148,6 +163,7 @@ ui.drivers                List of `{ name, url }` offered by `A`; `url` is the
                           replaces the default one.
 ui.query_limit            LIMIT used by `<CR>` on a table or view.
 ui.console.dir            Folder of the console files.
+ui.diagram.dir            Folder of the .dbml diagram files.
 ui.console.run            Visual-mode key that runs the selected queries.
 ui.console.result         Where the result opens, never over the query:
                           "bottom" (default) full-width split at the bottom,
